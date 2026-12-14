@@ -1,19 +1,19 @@
 # AGENTS.md
 
-Simple clothing-style classifier prototype (ResNet18 / ConvNeXt / EfficientNet).
+Simple clothing-style classifier prototype (ResNet18 / ConvNeXt / EfficientNet + CLIP).
 Docker is the supported runtime; README and CLI messages are in Russian.
 
 ## Environment
 
 - `Dockerfile` pins Python 3.14; runtime deps are in `requirements.txt` (torch 2.14,
-  torchvision 0.29) and `pyproject.toml` (`clothes_cv` package + `pytest` dev extra).
+  torchvision 0.29, open-clip-torch 4.3.0) and `pyproject.toml`.
 - `make env-up` starts `cv` using the existing `clothes_cv-cv:latest` image without
   rebuilding. Only use `make env-build` (`docker compose up -d --build`) when
   `requirements.txt` or `Dockerfile` changes (note: `registry-1.docker.io` can fail
   TLS verification in this environment without proxy/VPN).
-- `docker-compose.yaml` sets `PYTHONPATH=/clothes_cv/src` and mounts `src/`, `tests/`,
+- `docker-compose.yaml` uses `network_mode: host` (bridge networking drops pip/HF
+  downloads here), sets `PYTHONPATH=/clothes_cv/src`, and mounts `src/`, `tests/`,
   `scripts/`, `pyproject.toml`, `data/`, `checkpoints/`, `results/`, `input/`.
-  Edits apply immediately inside the container.
 - One-off command without starting the service:
   `docker compose run --rm --no-deps cv python ...`.
 - The local `.venv/` is broken (symlinks to missing `/usr/bin/python3.14`; host Python
@@ -23,6 +23,7 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 
 - Source of truth: `data/images/<class_name>/`; directory name is the class.
   Current classes: coquette, dark_academia, old_money, sk8.
+- `python -m clothes_cv.data.audit` checks class counts, SHA-256 duplicates, and corrupt files.
 - `python -m clothes_cv.data.generate_labels` → `data/labels.csv`: `image`
   (class-relative path) plus one one-hot column per class, sorted alphabetically.
 - `python -m clothes_cv.data.split` → `data/train.csv` / `data/val.csv`
@@ -35,7 +36,7 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 ## Commands and entrypoints
 
 - Package lives under `src/clothes_cv/` (`config.py`, `data/`, `models/`, `train.py`,
-  `evaluate.py`, `predict.py`). Run modules via `python -m clothes_cv.<module>` from repo root.
+  `evaluate.py`, `predict.py`, `benchmark.py`). Run via `python -m clothes_cv.<module>`.
 - Train: `make cv-train` → `python -m clothes_cv.train` (defaults in `TrainConfig`:
   `resnet18`, 20 epochs, batch size 8, AdamW lr 1e-3, frozen backbone unless
   `--unfreeze-backbone`). Saves `checkpoints/best_model.pth` with `classes`, `backbone`,
@@ -45,8 +46,11 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 - Predict: `make cv-demo IMAGE=<file>` → `python -m clothes_cv.predict /clothes_cv/input/<file>`
   (accepts a single image or directory). Legacy checkpoints without `classes` fall back
   to `--classes-csv` (`data/train.csv` by default).
-- Test: `make cv-test` → `python -m unittest discover -s tests -v` (offline, synthetic
-  images with `pretrained=False`; `pytest` also discovers `tests/test_*.py`).
+- CLIP baselines: `python -m clothes_cv.models.clip_baseline` (zero-shot + linear probe
+  over `ViT-B-32` `laion2b_s34b_b79k`).
+- Benchmark: `python -m clothes_cv.benchmark` runs ResNet18 (frozen/unfrozen), ConvNeXt-Tiny,
+  and CLIP baselines on the same split and writes `results/benchmark/benchmark.json`.
+- Test: `make cv-test` → `pytest -v` (offline, synthetic images; `unittest` also works).
 - Shell: `make cv-shell`.
 - Notebooks in `jupyter/` are exploratory (class grids, sklearn baseline) and resolve
   `../data` / `../results`, so run them with CWD `jupyter/`.

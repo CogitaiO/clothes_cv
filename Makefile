@@ -25,4 +25,4 @@ cv-demo: env-up
 	@docker compose exec cv python -m clothes_cv.predict /clothes_cv/input/$(IMAGE)
 
 cv-test: env-up
-	@docker compose exec cv python -m unittest discover -s tests -v
+	@docker compose exec cv pytest -v

@@ -8,10 +8,10 @@ dist/
 
 .ipynb_checkpoints/
 
-data/
-checkpoints/
-results/
-input/
+/data/
+/checkpoints/
+/results/
+/input/
 
 .DS_Store
 repomix-output.xml
