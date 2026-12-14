@@ -16,16 +16,19 @@ DEFAULT_CLIP_MODEL = "ViT-B-32"
 DEFAULT_CLIP_PRETRAINED = "laion2b_s34b_b79k"
 
 STYLE_PROMPT_ALIASES = {
+    "classic": "classic chic",
     "coquette": "coquette",
     "dark_academia": "dark academia",
+    "goth": "goth gothic",
     "old_money": "old money",
     "sk8": "sk8 skater streetwear",
+    "y2k": "y2k 2000s",
 }
 
 PROMPT_TEMPLATES = (
-    "a flat-lay outfit collage in {style} aesthetic",
-    "a {style} fashion outfit",
-    "clothing and accessories in {style} style",
+    "a photo of a {style} fashion outfit",
+    "a person wearing {style} style clothing",
+    "a {style} aesthetic outfit look",
 )
 
 

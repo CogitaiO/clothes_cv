@@ -22,13 +22,17 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 ## Data pipeline (all `data/` contents are gitignored)
 
 - Source of truth: `data/images/<class_name>/`; directory name is the class.
-  Current classes: coquette, dark_academia, old_money, sk8.
+  Current classes: classic, coquette, goth, y2k (217 unique images imported from
+  Roboflow without `augmented_*` cross-split leakage; original 39 flat-lay collages
+  backed up in `data/images_collages_backup/`).
+- `python -m clothes_cv.data.import_roboflow <zip>` imports deduplicated base images
+  from a Roboflow multiclass zip archive.
 - `python -m clothes_cv.data.audit` checks class counts, SHA-256 duplicates, and corrupt files.
 - `python -m clothes_cv.data.generate_labels` → `data/labels.csv`: `image`
   (class-relative path) plus one one-hot column per class, sorted alphabetically.
 - `python -m clothes_cv.data.split` → `data/train.csv` / `data/val.csv`
-  (stratified 75/25, `seed=42`; pass `--test-csv` + `--test-size` for a 3-way split).
-  Paths are CWD-relative (run from repo root).
+  (stratified 75/25, `seed=42`; pass `--test-csv data/test.csv --test-size 0.15 --val-size 0.15`
+  for the 70/15/15 3-way split). Paths are CWD-relative (run from repo root).
 - `scripts/rename_images.py` is destructive: it renames every image under `data/images/`
   in place to `image_NNNN.ext` (type detected from magic bytes, two-phase rename).
   Never run it on data that cannot be regenerated.
