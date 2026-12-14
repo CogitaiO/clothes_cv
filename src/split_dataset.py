@@ -1,7 +1,7 @@
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-data = pd.read_csv("../data/labels.csv")
+data = pd.read_csv("data/labels.csv")
 
 label_columns = data.columns[1:]
 

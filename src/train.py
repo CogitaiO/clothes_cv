@@ -51,7 +51,7 @@ if __name__ == "__main__":
 
     optimizer = torch.optim.Adam(
         filter(lambda p: p.requires_grad, model.parameters()),
-        lr=0.01,
+        lr=0.001,
     )
 
     best_val_loss = float("inf")
