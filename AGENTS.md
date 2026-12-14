@@ -22,11 +22,15 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 ## Data pipeline (all `data/` contents are gitignored)
 
 - Source of truth: `data/images/<class_name>/`; directory name is the class.
-  Current classes: classic, coquette, goth, y2k (217 unique images imported from
-  Roboflow without `augmented_*` cross-split leakage; original 39 flat-lay collages
-  backed up in `data/images_collages_backup/`).
+  Current classes (15, 639 unique images): `bohemian`, `classic`, `cocktail`,
+  `coquette`, `dark_academia`, `ethnic`, `formal`, `goth`, `light_academia`,
+  `minimalist`, `old_money`, `punk`, `romantic`, `streetwear`, `y2k`
+  (merged from Roboflow multiclass + single-label COCO, deduplicated by SHA-256 and
+  `dhash`; original 39 flat-lay collages backed up in `data/images_collages_backup/`).
 - `python -m clothes_cv.data.import_roboflow <zip>` imports deduplicated base images
   from a Roboflow multiclass zip archive.
+- `python -m clothes_cv.data.import_coco_single_label <zip>` imports single-label images
+  from a Roboflow COCO zip archive (maps `gothic` → `goth`, skips multi-label rows).
 - `python -m clothes_cv.data.audit` checks class counts, SHA-256 duplicates, and corrupt files.
 - `python -m clothes_cv.data.generate_labels` → `data/labels.csv`: `image`
   (class-relative path) plus one one-hot column per class, sorted alphabetically.
@@ -48,10 +52,11 @@ Docker is the supported runtime; README and CLI messages are in Russian.
 - Evaluate: `make cv-eval` → `python -m clothes_cv.evaluate`, writes `results/metrics.json`
   and `results/misclassified.csv`.
 - Predict: `make cv-demo IMAGE=<file>` → `python -m clothes_cv.predict /clothes_cv/input/<file>`
-  (accepts a single image or directory). Legacy checkpoints without `classes` fall back
-  to `--classes-csv` (`data/train.csv` by default).
+  (accepts a single image or directory, and supports both `torchvision` checkpoints
+  and `checkpoints/clip_linear_probe.pth` via `--checkpoint`). Legacy checkpoints
+  without `classes` fall back to `--classes-csv` (`data/train.csv` by default).
 - CLIP baselines: `python -m clothes_cv.models.clip_baseline` (zero-shot + linear probe
-  over `ViT-B-32` `laion2b_s34b_b79k`).
+  over `ViT-B-32` `laion2b_s34b_b79k`; saves `checkpoints/clip_linear_probe.pth`).
 - Benchmark: `python -m clothes_cv.benchmark` runs ResNet18 (frozen/unfrozen), ConvNeXt-Tiny,
   and CLIP baselines on the same split and writes `results/benchmark/benchmark.json`.
 - Test: `make cv-test` → `pytest -v` (offline, synthetic images; `unittest` also works).

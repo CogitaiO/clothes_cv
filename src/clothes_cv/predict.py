@@ -8,6 +8,7 @@ import torch
 from clothes_cv.config import get_device
 from clothes_cv.data.dataset import get_transforms
 from clothes_cv.models.classifier import load_model_from_checkpoint
+from clothes_cv.models.clip_baseline import predict_with_clip_checkpoint
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
 
@@ -31,41 +32,56 @@ def predict_path(
     output_json: str | Path | None = None,
 ) -> list[dict]:
     device = get_device()
-    model, classes, image_size, _ = load_model_from_checkpoint(
-        checkpoint_path=checkpoint_path,
-        device=device,
-        fallback_classes_csv=classes_csv,
-    )
-    transform = get_transforms(is_train=False, image_size=image_size)
-
     image_paths = collect_images(Path(target))
     if not image_paths:
         print(f"No images found in {target}")
         return []
 
-    k = min(top_k, len(classes))
-    results = []
+    raw_ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    if raw_ckpt.get("type") == "clip_linear_probe":
+        results = predict_with_clip_checkpoint(
+            image_paths=image_paths,
+            checkpoint=raw_ckpt,
+            device=device,
+            top_k=top_k,
+        )
+        for item in results:
+            summary = ", ".join(
+                f"{p['class']}={p['probability']:.2%}" for p in item["top_k"]
+            )
+            print(f"{item['image']}: {summary}")
+    else:
+        model, classes, image_size, _ = load_model_from_checkpoint(
+            checkpoint_path=checkpoint_path,
+            device=device,
+            fallback_classes_csv=classes_csv,
+        )
+        transform = get_transforms(is_train=False, image_size=image_size)
+        k = min(top_k, len(classes))
+        results = []
 
-    with torch.no_grad():
-        for img_path in image_paths:
-            with Image.open(img_path) as img:
-                tensor = transform(img.convert("RGB")).unsqueeze(0).to(device)
-            probs = torch.softmax(model(tensor), dim=1).squeeze(0)
-            top_probs, top_indices = probs.topk(k)
+        with torch.no_grad():
+            for img_path in image_paths:
+                with Image.open(img_path) as img:
+                    tensor = transform(img.convert("RGB")).unsqueeze(0).to(device)
+                probs = torch.softmax(model(tensor), dim=1).squeeze(0)
+                top_probs, top_indices = probs.topk(k)
 
-            predictions = [
-                {"class": classes[idx.item()], "probability": round(prob.item(), 4)}
-                for prob, idx in zip(top_probs, top_indices)
-            ]
-            results.append({
-                "image": str(img_path),
-                "predicted_class": predictions[0]["class"],
-                "confidence": predictions[0]["probability"],
-                "top_k": predictions,
-            })
+                predictions = [
+                    {"class": classes[idx.item()], "probability": round(prob.item(), 4)}
+                    for prob, idx in zip(top_probs, top_indices)
+                ]
+                results.append({
+                    "image": str(img_path),
+                    "predicted_class": predictions[0]["class"],
+                    "confidence": predictions[0]["probability"],
+                    "top_k": predictions,
+                })
 
-            summary = ", ".join(f"{p['class']}={p['probability']:.2%}" for p in predictions)
-            print(f"{img_path}: {summary}")
+                summary = ", ".join(
+                    f"{p['class']}={p['probability']:.2%}" for p in predictions
+                )
+                print(f"{img_path}: {summary}")
 
     if output_json:
         out_path = Path(output_json)

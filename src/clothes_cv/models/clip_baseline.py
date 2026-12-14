@@ -16,12 +16,21 @@ DEFAULT_CLIP_MODEL = "ViT-B-32"
 DEFAULT_CLIP_PRETRAINED = "laion2b_s34b_b79k"
 
 STYLE_PROMPT_ALIASES = {
+    "bohemian": "bohemian boho",
     "classic": "classic chic",
+    "cocktail": "cocktail party dress",
     "coquette": "coquette",
     "dark_academia": "dark academia",
+    "ethnic": "ethnic traditional",
+    "formal": "formal business suit",
     "goth": "goth gothic",
+    "light_academia": "light academia",
+    "minimalist": "minimalist",
     "old_money": "old money",
+    "punk": "punk rock",
+    "romantic": "romantic feminine",
     "sk8": "sk8 skater streetwear",
+    "streetwear": "streetwear urban",
     "y2k": "y2k 2000s",
 }
 
@@ -185,6 +194,7 @@ def run_clip_baselines(
     model_name: str = DEFAULT_CLIP_MODEL,
     pretrained: str = DEFAULT_CLIP_PRETRAINED,
     c_reg: float = 10.0,
+    checkpoint_path: str | Path | None = "checkpoints/clip_linear_probe.pth",
 ) -> dict:
     _, classes = get_dataset_info(train_csv)
     model, preprocess, tokenizer, device = load_clip(model_name, pretrained)
@@ -237,7 +247,84 @@ def run_clip_baselines(
         prefix="clip_linear_probe",
     )
 
+    if checkpoint_path:
+        save_clip_linear_probe(
+            clf=clf,
+            classes=classes,
+            model_name=model_name,
+            pretrained=pretrained,
+            checkpoint_path=checkpoint_path,
+        )
+
     return {"zero_shot": zs_metrics, "linear_probe": lp_metrics}
+
+
+def save_clip_linear_probe(
+    clf: LogisticRegression,
+    classes: list[str],
+    model_name: str,
+    pretrained: str,
+    checkpoint_path: str | Path,
+) -> Path:
+    out = Path(checkpoint_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {
+            "type": "clip_linear_probe",
+            "classes": list(classes),
+            "clip_model": model_name,
+            "clip_pretrained": pretrained,
+            "coef": clf.coef_.astype(np.float32),
+            "intercept": clf.intercept_.astype(np.float32),
+        },
+        out,
+    )
+    print(f"Saved CLIP linear probe checkpoint to {out}")
+    return out
+
+
+def predict_with_clip_checkpoint(
+    image_paths: list[Path],
+    checkpoint: dict,
+    device: torch.device,
+    top_k: int = 5,
+) -> list[dict]:
+    model, preprocess, _, device = load_clip(
+        model_name=checkpoint["clip_model"],
+        pretrained=checkpoint["clip_pretrained"],
+        device=device,
+    )
+    classes = list(checkpoint["classes"])
+    coef = torch.from_numpy(checkpoint["coef"]).to(device=device, dtype=torch.float32)
+    intercept = torch.from_numpy(checkpoint["intercept"]).to(device=device, dtype=torch.float32)
+
+    k = min(top_k, len(classes))
+    results = []
+    with torch.no_grad():
+        for img_path in image_paths:
+            with Image.open(img_path) as img:
+                tensor = preprocess(img.convert("RGB")).unsqueeze(0).to(device)
+            feats = model.encode_image(tensor)
+            feats = feats / feats.norm(dim=-1, keepdim=True)
+            logits = (feats.float() @ coef.T + intercept).squeeze(0)
+            if coef.shape[0] == 1 and len(classes) == 2:
+                p1 = torch.sigmoid(logits.squeeze())
+                probs = torch.stack([1.0 - p1, p1])
+            else:
+                probs = torch.softmax(logits, dim=0)
+            top_probs, top_indices = probs.topk(k)
+
+            predictions = [
+                {"class": classes[idx.item()], "probability": round(prob.item(), 4)}
+                for prob, idx in zip(top_probs, top_indices)
+            ]
+            results.append({
+                "image": str(img_path),
+                "predicted_class": predictions[0]["class"],
+                "confidence": predictions[0]["probability"],
+                "top_k": predictions,
+            })
+    return results
 
 
 def parse_args():
@@ -249,6 +336,7 @@ def parse_args():
     parser.add_argument("--clip-model", default=DEFAULT_CLIP_MODEL)
     parser.add_argument("--clip-pretrained", default=DEFAULT_CLIP_PRETRAINED)
     parser.add_argument("--c-reg", type=float, default=10.0)
+    parser.add_argument("--checkpoint", default="checkpoints/clip_linear_probe.pth")
     return parser.parse_args()
 
 
@@ -262,4 +350,5 @@ if __name__ == "__main__":
         model_name=args.clip_model,
         pretrained=args.clip_pretrained,
         c_reg=args.c_reg,
+        checkpoint_path=args.checkpoint,
     )
