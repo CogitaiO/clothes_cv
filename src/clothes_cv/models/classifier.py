@@ -1,8 +1,8 @@
 import torch.nn as nn
 from torchvision import models
 
-class ClothesModel(nn.Module):
 
+class ClothesModel(nn.Module):
     def __init__(self, num_classes):
         super().__init__()
 

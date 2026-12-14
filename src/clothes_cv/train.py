@@ -3,8 +3,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from dataset import ClothesDataset, get_dataset_info, transform
-from model import ClothesModel
+from clothes_cv.data.dataset import ClothesDataset, get_dataset_info, transform
+from clothes_cv.models.classifier import ClothesModel
 
 if __name__ == "__main__":
     train_csv = "data/train.csv"
