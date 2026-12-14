@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Simple clothing-style classifier prototype (ResNet18 feature extractor). Docker is
-the supported runtime; README and CLI messages are in Russian.
+Simple clothing-style classifier prototype (ResNet18 / ConvNeXt / EfficientNet).
+Docker is the supported runtime; README and CLI messages are in Russian.
 
 ## Environment
 
@@ -26,30 +26,37 @@ the supported runtime; README and CLI messages are in Russian.
 - `python -m clothes_cv.data.generate_labels` → `data/labels.csv`: `image`
   (class-relative path) plus one one-hot column per class, sorted alphabetically.
 - `python -m clothes_cv.data.split` → `data/train.csv` / `data/val.csv`
-  (stratified 75/25, `random_state=42`). Paths are CWD-relative (run from repo root).
+  (stratified 75/25, `seed=42`; pass `--test-csv` + `--test-size` for a 3-way split).
+  Paths are CWD-relative (run from repo root).
 - `scripts/rename_images.py` is destructive: it renames every image under `data/images/`
   in place to `image_NNNN.ext` (type detected from magic bytes, two-phase rename).
   Never run it on data that cannot be regenerated.
 
 ## Commands and entrypoints
 
-- Package lives under `src/clothes_cv/` (`data/`, `models/`, `train.py`, `evaluate.py`).
-  Run modules via `python -m clothes_cv.<module>` from repo root (or `/clothes_cv` in Docker).
-- Train: `make cv-train` → `python -m clothes_cv.train`. Hardcoded: 20 epochs, batch size 2,
-  Adam lr 1e-3, CrossEntropy, saves `checkpoints/best_model.pth` on best val loss.
-  Checkpoint is a dict: `epoch`, `model_state_dict`, `optimizer_state_dict`, `best_val_loss`.
-- Test: `make cv-test` → `python -m unittest discover -s tests -v` (works in the cached
-  image without `pytest`; `pytest` also discovers `tests/test_*.py`).
+- Package lives under `src/clothes_cv/` (`config.py`, `data/`, `models/`, `train.py`,
+  `evaluate.py`, `predict.py`). Run modules via `python -m clothes_cv.<module>` from repo root.
+- Train: `make cv-train` → `python -m clothes_cv.train` (defaults in `TrainConfig`:
+  `resnet18`, 20 epochs, batch size 8, AdamW lr 1e-3, frozen backbone unless
+  `--unfreeze-backbone`). Saves `checkpoints/best_model.pth` with `classes`, `backbone`,
+  `image_size`, `model_state_dict`, `optimizer_state_dict`, `best_val_loss`, `val_accuracy`, `config`.
+- Evaluate: `make cv-eval` → `python -m clothes_cv.evaluate`, writes `results/metrics.json`
+  and `results/misclassified.csv`.
+- Predict: `make cv-demo IMAGE=<file>` → `python -m clothes_cv.predict /clothes_cv/input/<file>`
+  (accepts a single image or directory). Legacy checkpoints without `classes` fall back
+  to `--classes-csv` (`data/train.csv` by default).
+- Test: `make cv-test` → `python -m unittest discover -s tests -v` (offline, synthetic
+  images with `pretrained=False`; `pytest` also discovers `tests/test_*.py`).
 - Shell: `make cv-shell`.
-- `make cv-demo` calls `python -m clothes_cv.predict`, which does not exist yet.
-  `src/clothes_cv/evaluate.py` is currently an empty stub; don't treat it as an entrypoint.
 - Notebooks in `jupyter/` are exploratory (class grids, sklearn baseline) and resolve
   `../data` / `../results`, so run them with CWD `jupyter/`.
 
 ## Model notes
 
-- `ClothesModel` (`clothes_cv.models.classifier`) uses `resnet18(weights="DEFAULT")`,
-  freezes the whole backbone and replaces `fc`; `train.py` re-freezes and trains only `fc`.
+- `ClothesModel` (`clothes_cv.models.classifier`) supports `resnet18`, `convnext_tiny`,
+  and `efficientnet_b0`. When `unfreeze_backbone=False`, `model.train()` keeps
+  `self.backbone` in eval mode and trains only the classification head.
 - Labels are the `argmax` over one-hot columns, so class order follows CSV column
   order; never hardcode class indices.
-- Inputs are 224×224 with ImageNet normalization in `src/clothes_cv/data/dataset.py`.
+- `get_transforms(is_train=True/False)` in `src/clothes_cv/data/dataset.py` uses
+  224×224 crops with ImageNet normalization (train adds mild flip/crop/jitter).

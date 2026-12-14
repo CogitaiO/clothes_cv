@@ -1,4 +1,4 @@
-.PHONY: env-up env-build env-down env-cleanup cv-train cv-shell cv-demo cv-test
+.PHONY: env-up env-build env-down env-cleanup cv-train cv-eval cv-shell cv-demo cv-test
 
 env-up:
 	@docker compose up -d
@@ -14,6 +14,9 @@ env-cleanup:
 
 cv-train: env-up
 	@docker compose exec cv python -m clothes_cv.train
+
+cv-eval: env-up
+	@docker compose exec cv python -m clothes_cv.evaluate
 
 cv-shell: env-up
 	@docker compose exec cv bash
