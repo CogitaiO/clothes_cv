@@ -61,8 +61,6 @@ Docker is the supported runtime; README and CLI messages are in Russian.
   and CLIP baselines on the same split and writes `results/benchmark/benchmark.json`.
 - Test: `make cv-test` → `pytest -v` (offline, synthetic images; `unittest` also works).
 - Shell: `make cv-shell`.
-- Notebooks in `jupyter/` are exploratory (class grids, sklearn baseline) and resolve
-  `../data` / `../results`, so run them with CWD `jupyter/`.
 
 ## Model notes
 
